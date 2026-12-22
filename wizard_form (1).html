@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create your account</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: #eef3f1; color: #16302b; margin: 0; padding: 24px; }
+    main { max-width: 420px; margin: auto; background: #fff; padding: 24px; border-radius: 10px; }
+    h1 { font-size: 1.4rem; margin-top: 0; }
+
+    /* Progress indicator */
+    .progress { display: flex; gap: 8px; padding: 0; list-style: none; }
+    .progress li { flex: 1; border-top: 5px solid #cdd8d5; padding-top: 6px; font-size: .85rem; }
+    .progress li.done { border-color: #5a9e8f; }
+    .progress li[aria-current="step"] { border-color: #0f6b58; font-weight: bold; }
+
+    fieldset { border: 0; padding: 0; margin: 0; }
+    legend { font-weight: bold; margin-bottom: 12px; padding: 0; }
+    label { display: block; margin-bottom: 4px; }
+    input { width: 100%; padding: 10px; font-size: 1rem; border: 2px solid #9bb0aa; border-radius: 6px; }
+    input[aria-invalid="true"] { border-color: #b3261e; }
+    .error { color: #b3261e; font-size: .85rem; min-height: 1.3em; margin: 4px 0 8px; }
+
+    .buttons { display: flex; justify-content: space-between; margin-top: 12px; }
+    button { padding: 10px 20px; font-size: 1rem; border: 2px solid #0f6b58; border-radius: 6px; cursor: pointer; }
+    #next { background: #0f6b58; color: #fff; margin-left: auto; }
+    #back { background: #fff; color: #0f6b58; }
+    :focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Create your account</h1>
+
+  <ol class="progress">
+    <li aria-current="step">1. Email</li>
+    <li>2. Phone</li>
+    <li>3. Password</li>
+  </ol>
+  <p id="status" aria-live="polite">Step 1 of 3</p>
+
+  <form id="wizard" novalidate>
+    <fieldset class="step">
+      <legend>Your email</legend>
+      <label for="email">Email address</label>
+      <input type="email" id="email" autocomplete="email" required aria-describedby="email-error">
+      <p class="error" id="email-error" aria-live="polite"></p>
+    </fieldset>
+
+    <fieldset class="step" hidden>
+      <legend>Your phone</legend>
+      <label for="phone">Mobile number (10 digits)</label>
+      <input type="tel" id="phone" autocomplete="tel-national" inputmode="numeric" required aria-describedby="phone-error">
+      <p class="error" id="phone-error" aria-live="polite"></p>
+    </fieldset>
+
+    <fieldset class="step" hidden>
+      <legend>Set a password</legend>
+      <label for="password">Password (8+ characters, with a letter and a number)</label>
+      <input type="password" id="password" autocomplete="new-password" required aria-describedby="password-error">
+      <p class="error" id="password-error" aria-live="polite"></p>
+
+      <label for="confirm">Confirm password</label>
+      <input type="password" id="confirm" autocomplete="new-password" required aria-describedby="confirm-error">
+      <p class="error" id="confirm-error" aria-live="polite"></p>
+    </fieldset>
+
+    <div class="buttons">
+      <button type="button" id="back" hidden>Back</button>
+      <button type="submit" id="next">Next</button>
+    </div>
+  </form>
+
+  <p id="done" tabindex="-1" hidden>Account details accepted. (Demo only: nothing was sent.)</p>
+</main>
+
+<script>
+  // 1. Grab the elements we need
+  const form = document.getElementById('wizard');
+  const steps = document.querySelectorAll('.step');
+  const dots = document.querySelectorAll('.progress li');
+  const backBtn = document.getElementById('back');
+  const nextBtn = document.getElementById('next');
+  const statusText = document.getElementById('status');
+  let current = 0; // 0 = first step
+
+  // 2. One rule per field: return an error message, or '' if valid
+  const rules = {
+    email: v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? '' : 'Enter an email like name@example.com.',
+    phone: v => /^[6-9]\d{9}$/.test(v.trim()) ? '' : 'Enter 10 digits starting with 6, 7, 8 or 9.',
+    password: v => /^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(v) ? '' : 'Use 8+ characters with a letter and a number.',
+    confirm: v => v !== '' && v === form.elements.password.value ? '' : 'Passwords do not match.'
+  };
+
+  // 3. Check one field and show the result
+  function validate(input) {
+    const message = rules[input.id](input.value);
+    input.setAttribute('aria-invalid', message ? 'true' : 'false');
+    document.getElementById(input.id + '-error').textContent = message;
+    return message === '';
+  }
+
+  // 4. Show one step and hide the others
+  function showStep(index) {
+    current = index;
+    steps.forEach((step, i) => step.hidden = i !== index);
+    dots.forEach((dot, i) => {
+      dot.classList.toggle('done', i < index);
+      if (i === index) dot.setAttribute('aria-current', 'step');
+      else dot.removeAttribute('aria-current');
+    });
+    backBtn.hidden = index === 0;
+    nextBtn.textContent = index === steps.length - 1 ? 'Create account' : 'Next';
+    statusText.textContent = `Step ${index + 1} of ${steps.length}`;
+    steps[index].querySelector('input').focus();
+  }
+
+  // 5. Next button (and Enter key)
+  form.addEventListener('submit', event => {
+    event.preventDefault(); // stop page reload
+    const inputs = [...steps[current].querySelectorAll('input')];
+    const invalid = inputs.filter(input => !validate(input));
+
+    if (invalid.length) {
+      invalid[0].focus();
+    } else if (current < steps.length - 1) {
+      showStep(current + 1);
+    } else {
+      form.hidden = true;
+      statusText.textContent = 'Completed';
+      dots.forEach(dot => dot.classList.add('done'));
+      const done = document.getElementById('done');
+      done.hidden = false;
+      done.focus();
+    }
+  });
+
+  // 6. Back button
+  backBtn.addEventListener('click', () => showStep(current - 1));
+
+  // 7. Live validation
+  form.querySelectorAll('input').forEach(input => {
+    input.addEventListener('blur', () => {
+      if (input.value) validate(input); // check after leaving the field
+    });
+    input.addEventListener('input', () => {
+      if (input.hasAttribute('aria-invalid')) validate(input); // re-check while typing
+      const confirm = form.elements.confirm;
+      if (input.id === 'password' && confirm.value) validate(confirm);
+    });
+  });
+</script>
+</body>
+</html>
